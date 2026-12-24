@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>מחולל APK דינמי</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f172a'/%3E%3Cpath d='M20 42l12-22 12 22H20z' fill='%2338bdf8'/%3E%3Ccircle cx='32' cy='35' r='4' fill='%230f172a'/%3E%3C/svg%3E">
+  <style>
+    :root { --bg:#0b1120; --card:#111827; --border:#1f2937; --text:#f1f5f9; --muted:#94a3b8; --accent:#38bdf8; --accent-dark:#0284c7; --ok:#22c55e; --err:#ef4444; }
+    * { box-sizing:border-box; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    body { margin:0; background:radial-gradient(circle at top, #172554 0%, var(--bg) 50%); color:var(--text); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px 16px; }
+    #app { width:100%; max-width:580px; }
+    .card { background:rgba(17,24,39,0.92); border:1px solid var(--border); border-radius:20px; padding:28px; box-shadow:0 20px 50px rgba(0,0,0,0.45); backdrop-filter:blur(10px); }
+    .head { display:flex; align-items:center; gap:14px; margin-bottom:20px; }
+    .head svg { width:44px; height:44px; flex-shrink:0; }
+    h1 { margin:0; font-size:1.35rem; }
+    .sub { margin:4px 0 0; color:var(--muted); font-size:0.9rem; }
+    .field { margin-bottom:16px; }
+    label { display:block; font-size:0.88rem; color:#cbd5e1; margin-bottom:6px; font-weight:600; }
+    input[type="text"], input[type="url"], input[type="password"] { width:100%; background:#0f172a; border:1px solid #334155; color:var(--text); border-radius:12px; padding:11px 14px; font-size:0.95rem; outline:none; transition:border .2s; }
+    input:focus { border-color:var(--accent); }
+    .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .icon-drop { display:flex; align-items:center; gap:14px; background:#0f172a; border:1px dashed #334155; border-radius:12px; padding:12px; cursor:pointer; }
+    .icon-drop:hover { border-color:var(--accent); }
+    .icon-prev { width:56px; height:56px; border-radius:14px; background:#1e293b; object-fit:cover; display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0; }
+    .toggles { display:flex; flex-direction:column; gap:10px; margin:18px 0; background:#0f172a; border:1px solid #1e293b; border-radius:12px; padding:14px; }
+    .tog { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:0.92rem; }
+    .tog input { width:20px; height:20px; accent-color:var(--accent); cursor:pointer; }
+    button.primary { width:100%; background:linear-gradient(135deg, var(--accent), var(--accent-dark)); color:#06283d; border:none; border-radius:12px; padding:14px; font-size:1rem; font-weight:700; cursor:pointer; transition:opacity .2s; }
+    button.primary:disabled { opacity:0.5; cursor:not-allowed; }
+    .status { margin-top:16px; padding:12px 14px; border-radius:12px; background:#0f172a; border:1px solid #334155; font-size:0.9rem; line-height:1.5; display:none; }
+    .status.ok { border-color:var(--ok); color:#bbf7d0; }
+    .status.err { border-color:var(--err); color:#fecaca; }
+    .gh-box { margin-top:18px; padding-top:16px; border-top:1px solid var(--border); }
+    .hint { font-size:0.8rem; color:var(--muted); margin-top:4px; }
+    a.dl { display:inline-block; margin-top:8px; background:var(--ok); color:#052e16; font-weight:700; padding:8px 14px; border-radius:10px; text-decoration:none; }
+    @media (max-width:520px){ .row{ grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script>
+    const state = { iconDataUrl: null, iconBase64: null };
+    const savedRepo = localStorage.getItem("apk_gh_repo") || "";
+    const savedToken = localStorage.getItem("apk_gh_token") || "";
+
+    document.getElementById("app").innerHTML = `
+      <div class="card">
+        <div class="head">
+          <svg viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#0f172a"/><path d="M18 44l14-26 14 26H18z" fill="#38bdf8"/><circle cx="32" cy="36" r="4.5" fill="#0f172a"/></svg>
+          <div>
+            <h1>מחולל APK דינמי</h1>
+            <p class="sub">בניית אפליקציית אנדרואיד מכל קישור דרך GitHub Actions</p>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="field">
+            <label>שם האפליקציה</label>
+            <input id="appName" type="text" placeholder="לדוגמה: רדיו שידור חי">
+          </div>
+          <div class="field">
+            <label>צבע נושא (Hex)</label>
+            <input id="themeColor" type="text" value="#1e293b">
+          </div>
+        </div>
+
+        <div class="field">
+          <label>קישור האתר (URL)</label>
+          <input id="appUrl" type="url" dir="ltr" placeholder="https://example.com">
+        </div>
+
+        <div class="field">
+          <label>העלאת קובץ אייקון (PNG / JPG / WebP)</label>
+          <label class="icon-drop" for="iconInput">
+            <div class="icon-prev" id="iconPrev">📱</div>
+            <div>
+              <div id="iconLabel" style="font-size:0.92rem;">לחץ לבחירת אייקון (יותאם אוטומטית ל-512x512)</div>
+              <div class="hint">אם לא תבחר קובץ, ייווצר אייקון ברירת מחדל</div>
+            </div>
+          </label>
+          <input id="iconInput" type="file" accept="image/*" style="display:none">
+        </div>
+
+        <div class="toggles">
+          <label class="tog"><span>התראות במכשיר (Push / Web Notifications)</span><input id="optNotif" type="checkbox" checked></label>
+          <label class="tog"><span>שמע ברקע + נגן בחלונית למעלה (כמו יוטיוב)</span><input id="optAudio" type="checkbox" checked></label>
+          <label class="tog"><span>כפתור לקיפול סרגל השליטה באפליקציה</span><input id="optCollapse" type="checkbox" checked></label>
+        </div>
+
+        <div class="gh-box">
+          <div class="row">
+            <div class="field">
+              <label>מאגר GitHub (owner/repo)</label>
+              <input id="ghRepo" type="text" dir="ltr" placeholder="user/dynamic-apk-builder" value="${savedRepo}">
+            </div>
+            <div class="field">
+              <label>GitHub Token (עם הרשאת repo / workflow)</label>
+              <input id="ghToken" type="password" dir="ltr" placeholder="ghp_..." value="${savedToken}">
+            </div>
+          </div>
+        </div>
+
+        <button class="primary" id="buildBtn">בנה וייצא קובץ APK</button>
+        <div class="status" id="statusBox"></div>
+      </div>
+    `;
+
+    const statusBox = document.getElementById("statusBox");
+    function setStatus(html, cls = "") {
+      statusBox.style.display = "block";
+      statusBox.className = "status " + cls;
+      statusBox.innerHTML = html;
+    }
+
+    document.getElementById("iconInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const c = document.createElement("canvas");
+          c.width = 512; c.height = 512;
+          const ctx = c.getContext("2d");
+          const s = Math.min(img.width, img.height);
+          ctx.drawImage(img, (img.width-s)/2, (img.height-s)/2, s, s, 0, 0, 512, 512);
+          state.iconDataUrl = c.toDataURL("image/png");
+          state.iconBase64 = state.iconDataUrl.split(",")[1];
+          document.getElementById("iconPrev").innerHTML = `<img src="${state.iconDataUrl}" style="width:100%;height:100%;object-fit:cover">`;
+          document.getElementById("iconLabel").textContent = file.name + " (מוכן להעלאה)";
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    async function uploadIcon(repo, token) {
+      if (!state.iconBase64) return;
+      const path = "app_assets/icon.png";
+      let sha = undefined;
+      const check = await fetch(`https://api.github.com/repos/${repo}/contents/${path}`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" }
+      });
+      if (check.ok) { const j = await check.json(); sha = j.sha; }
+      const body = { message: "Update dynamic app icon", content: state.iconBase64 };
+      if (sha) body.sha = sha;
+      const res = await fetch(`https://api.github.com/repos/${repo}/contents/${path}`, {
+        method: "PUT",
+        headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) throw new Error("העלאת האייקון נכשלה (" + res.status + ")");
+    }
+
+    document.getElementById("buildBtn").addEventListener("click", async () => {
+      const appName = document.getElementById("appName").value.trim();
+      const appUrl = document.getElementById("appUrl").value.trim();
+      const themeColor = document.getElementById("themeColor").value.trim() || "#1e293b";
+      const repo = document.getElementById("ghRepo").value.trim();
+      const token = document.getElementById("ghToken").value.trim();
+
+      if (!appName || !appUrl || !repo || !token) {
+        setStatus("יש למלא שם אפליקציה, קישור URL, שם מאגר ו-Token.", "err");
+        return;
+      }
+
+      localStorage.setItem("apk_gh_repo", repo);
+      localStorage.setItem("apk_gh_token", token);
+
+      const btn = document.getElementById("buildBtn");
+      btn.disabled = true;
+      try {
+        if (state.iconBase64) {
+          setStatus("מעלה את קובץ האייקון למאגר...");
+          await uploadIcon(repo, token);
+        }
+
+        setStatus("מפעיל בנייה אוטומטית ב-GitHub Actions...");
+        const b64Url = "b64:" + btoa(unescape(encodeURIComponent(appUrl)));
+        const dispatch = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/build-apk.yml/dispatches`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ref: "main",
+            inputs: {
+              app_name: appName,
+              app_url: b64Url,
+              theme_color: themeColor,
+              enable_notifications: String(document.getElementById("optNotif").checked),
+              enable_audio: String(document.getElementById("optAudio").checked),
+              enable_collapse_btn: String(document.getElementById("optCollapse").checked),
+              icon_path: "app_assets/icon.png"
+            }
+          })
+        });
+        if (!dispatch.ok) throw new Error("הפעלת ה-Workflow נכשלה (" + dispatch.status + "). ודא שהקובץ build-apk.yml נמצא ב-main.");
+
+        setStatus(
+          `הבנייה הופעלה בהצלחה! לרוב לוקח כ-2–4 דקות.<br>` +
+          `<a class="dl" href="https://github.com/${repo}/releases" target="_blank">מעבר להורדת ה-APK מ-Releases</a>` +
+          ` &nbsp; <a href="https://github.com/${repo}/actions" target="_blank" style="color:#38bdf8;">מעקב לוגים</a>`,
+          "ok"
+        );
+      } catch (err) {
+        setStatus(err.message, "err");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+plugins {
+    id 'com.android.application'
+}
+
+def pkgId = project.hasProperty('appPackageId') ? project.property('appPackageId') : 'com.dynamicweb.app'
+def targetUrlB64 = project.hasProperty('targetUrlB64') ? project.property('targetUrlB64') : 'aHR0cHM6Ly9leGFtcGxlLmNvbQ=='
+def enableNotifications = project.hasProperty('enableNotifications') ? project.property('enableNotifications') : 'true'
+def enableAudio = project.hasProperty('enableAudio') ? project.property('enableAudio') : 'true'
+def enableCollapseBtn = project.hasProperty('enableCollapseBtn') ? project.property('enableCollapseBtn') : 'true'
+
+android {
+    namespace 'com.dynamicweb'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId pkgId
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+
+        buildConfigField "String", "TARGET_URL_B64", "\"${targetUrlB64}\""
+        buildConfigField "boolean", "ENABLE_NOTIFICATIONS", "${enableNotifications}"
+        buildConfigField "boolean", "ENABLE_AUDIO", "${enableAudio}"
+        buildConfigField "boolean", "ENABLE_COLLAPSE_BTN", "${enableCollapseBtn}"
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        release {
+            storeFile file('release.keystore')
+            storePassword 'android123'
+            keyAlias 'appkey'
+            keyPassword 'android123'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.media:media:1.7.0'
+    implementation 'androidx.webkit:webkit:1.11.0'
+}

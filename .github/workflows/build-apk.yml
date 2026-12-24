@@ -1,0 +1,241 @@
+name: Dynamic APK Builder
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_name:
+        description: 'שם האפליקציה (יופיע מתחת לאייקון)'
+        required: true
+        default: 'האפליקציה שלי'
+        type: string
+      app_url:
+        description: 'קישור URL לאתר (תומך גם ב-https:// וגם ב-b64:...)'
+        required: true
+        type: string
+      package_id:
+        description: 'מזהה חבילה (אופציונלי, לדוגמה com.myapp.web)'
+        required: false
+        default: ''
+        type: string
+      enable_notifications:
+        description: 'הפעלת התראות במכשיר'
+        required: false
+        default: true
+        type: boolean
+      enable_audio:
+        description: 'תמיכה בשמע ברקע ונגן בחלונית למעלה (כמו יוטיוב)'
+        required: false
+        default: true
+        type: boolean
+      enable_collapse_btn:
+        description: 'כפתור לקיפול/פתיחת סרגל השליטה באפליקציה'
+        required: false
+        default: true
+        type: boolean
+      icon_path:
+        description: 'נתיב קובץ אייקון בריפו (ברירת מחדל: app_assets/icon.png)'
+        required: false
+        default: 'app_assets/icon.png'
+        type: string
+      icon_url:
+        description: 'קישור ישיר לתמונת אייקון (אופציונלי, עוקף את icon_path)'
+        required: false
+        default: ''
+        type: string
+      theme_color:
+        description: 'צבע ראשי בהקס (לדוגמה #1e293b)'
+        required: false
+        default: '#1e293b'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Configure app parameters & icon
+        id: config
+        env:
+          RAW_APP_NAME: ${{ inputs.app_name }}
+          RAW_APP_URL: ${{ inputs.app_url }}
+          RAW_PACKAGE_ID: ${{ inputs.package_id }}
+          ENABLE_NOTIF: ${{ inputs.enable_notifications }}
+          ENABLE_AUDIO: ${{ inputs.enable_audio }}
+          ENABLE_COLLAPSE: ${{ inputs.enable_collapse_btn }}
+          ICON_PATH: ${{ inputs.icon_path }}
+          ICON_URL: ${{ inputs.icon_url }}
+          THEME_COLOR: ${{ inputs.theme_color }}
+        run: |
+          python3 - << 'PYEOF'
+          import os, re, base64, urllib.request, hashlib
+          from pathlib import Path
+
+          app_name = os.environ["RAW_APP_NAME"].strip() or "WebApp"
+          raw_url = os.environ["RAW_APP_URL"].strip()
+          if raw_url.startswith("b64:"):
+              app_url = base64.b64decode(raw_url[4:]).decode("utf-8").strip()
+          else:
+              app_url = raw_url
+
+          if not app_url.startswith(("http://", "https://")):
+              app_url = "https://" + app_url
+
+          pkg = os.environ["RAW_PACKAGE_ID"].strip()
+          if not pkg:
+              slug = re.sub(r"[^a-z0-9]", "", app_name.lower())
+              if not slug:
+                  slug = "app" + hashlib.md5(app_url.encode()).hexdigest()[:8]
+              pkg = f"com.dynamicweb.{slug}"
+          if not re.match(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$", pkg):
+              pkg = "com.dynamicweb.app" + hashlib.md5(app_url.encode()).hexdigest()[:6]
+
+          theme_color = os.environ["THEME_COLOR"].strip()
+          if not re.match(r"^#[0-9a-fA-F]{6}$", theme_color):
+              theme_color = "#1e293b"
+
+          def escape_xml(s):
+              return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;").replace("'", "\'")
+
+          # Update strings.xml
+          strings_path = Path("template/app/src/main/res/values/strings.xml")
+          strings_path.write_text(f'''<?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="app_name">{escape_xml(app_name)}</string>
+          </resources>
+          ''', encoding="utf-8")
+
+          # Update colors.xml
+          colors_path = Path("template/app/src/main/res/values/colors.xml")
+          colors_path.write_text(f'''<?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="brand_primary">{theme_color}</color>
+              <color name="brand_dark">#0f172a</color>
+              <color name="brand_accent">#38bdf8</color>
+              <color name="white">#ffffff</color>
+          </resources>
+          ''', encoding="utf-8")
+
+          # Handle icon
+          icon_file = Path("template_icon_input.png")
+          icon_url = os.environ.get("ICON_URL", "").strip()
+          icon_path = os.environ.get("ICON_PATH", "app_assets/icon.png").strip()
+
+          got_icon = False
+          if icon_url:
+              try:
+                  req = urllib.request.Request(icon_url, headers={"User-Agent": "Mozilla/5.0"})
+                  with urllib.request.urlopen(req, timeout=20) as resp:
+                      icon_file.write_bytes(resp.read())
+                      got_icon = True
+              except Exception as e:
+                  print(f"Warning: failed to download icon_url: {e}")
+
+          if not got_icon and icon_path and Path(icon_path).is_file():
+              icon_file.write_bytes(Path(icon_path).read_bytes())
+              got_icon = True
+
+          from PIL import Image, ImageDraw
+          if got_icon:
+              img = Image.open(icon_file).convert("RGBA")
+          else:
+              img = Image.new("RGBA", (512, 512), theme_color)
+              draw = ImageDraw.Draw(img)
+              draw.rounded_rectangle([96, 96, 416, 416], radius=80, fill="#38bdf8")
+              draw.ellipse([176, 176, 336, 336], fill="#0f172a")
+
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          res_dir = Path("template/app/src/main/res")
+          for folder, size in sizes.items():
+              out_dir = res_dir / folder
+              out_dir.mkdir(parents=True, exist_ok=True)
+              resized = img.resize((size, size), Image.Resampling.LANCZOS)
+              resized.save(out_dir / "ic_launcher.png", "PNG")
+              # Round icon version
+              mask = Image.new("L", (size, size), 0)
+              draw = ImageDraw.Draw(mask)
+              draw.ellipse((0, 0, size, size), fill=255)
+              round_img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+              round_img.paste(resized, (0, 0), mask)
+              round_img.save(out_dir / "ic_launcher_round.png", "PNG")
+
+          # Also save notification icon (small silhouette)
+          drawable_dir = res_dir / "drawable"
+          drawable_dir.mkdir(parents=True, exist_ok=True)
+
+          # Write gradle build properties
+          b64_url = base64.b64encode(app_url.encode("utf-8")).decode("ascii")
+          safe_slug = re.sub(r"[^a-zA-Z0-9_-]", "", pkg.split(".")[-1]) or "app"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"pkg_id={pkg}\n")
+              out.write(f"b64_url={b64_url}\n")
+              out.write(f"apk_slug={safe_slug}\n")
+          print(f"Configured: name={app_name}, pkg={pkg}, url_len={len(app_url)}, got_icon={got_icon}")
+          PYEOF
+
+      - name: Generate signing keystore
+        working-directory: template/app
+        run: |
+          if [ ! -f release.keystore ]; then
+            keytool -genkey -v -keystore release.keystore -alias appkey               -keyalg RSA -keysize 2048 -validity 10000               -storepass android123 -keypass android123               -dname "CN=DynamicWebApp, OU=Web, O=DynamicBuilder, L=IL, ST=IL, C=IL"
+          fi
+
+      - name: Build APK with Gradle
+        working-directory: template
+        run: |
+          gradle assembleRelease --no-daemon             -PappPackageId="${{ steps.config.outputs.pkg_id }}"             -PtargetUrlB64="${{ steps.config.outputs.b64_url }}"             -PenableNotifications="${{ inputs.enable_notifications }}"             -PenableAudio="${{ inputs.enable_audio }}"             -PenableCollapseBtn="${{ inputs.enable_collapse_btn }}"
+
+          cp app/build/outputs/apk/release/app-release.apk "../${{ steps.config.outputs.apk_slug }}.apk"
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.config.outputs.apk_slug }}-apk
+          path: ${{ steps.config.outputs.apk_slug }}.apk
+          retention-days: 7
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APK_FILE: ${{ steps.config.outputs.apk_slug }}.apk
+          APP_NAME: ${{ inputs.app_name }}
+        run: |
+          TAG="apk-$(date +%Y%m%d-%H%M%S)"
+          gh release create "$TAG" "$APK_FILE"             --title "APK: $APP_NAME ($TAG)"             --notes "האפליקציה מוכנה להורדה ולהתקנה במכשיר האנדרואיד.
+          - התראות במכשיר: ${{ inputs.enable_notifications }}
+          - שמע ברקע ונגן למעלה: ${{ inputs.enable_audio }}
+          - כפתור קיפול סרגל: ${{ inputs.enable_collapse_btn }}"
+          # Cleanup releases older than 7 days
+          CUTOFF=$(date -d '7 days ago' --iso-8601=seconds)
+          RELEASES_JSON=$(gh release list --limit 30 --json tagName,createdAt)
+          CUTOFF="$CUTOFF" RELEASES_JSON="$RELEASES_JSON" python3 - << 'PYCLEAN'
+          import json, os, subprocess
+          cutoff = os.environ["CUTOFF"]
+          data = json.loads(os.environ.get("RELEASES_JSON", "[]") or "[]")
+          for r in data:
+              if r["createdAt"] < cutoff and r["tagName"].startswith("apk-"):
+                  subprocess.run(["gh", "release", "delete", r["tagName"], "--yes"], check=False)
+          PYCLEAN
