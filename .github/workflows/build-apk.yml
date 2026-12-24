@@ -84,6 +84,7 @@ jobs:
           ICON_URL: ${{ inputs.icon_url }}
           THEME_COLOR: ${{ inputs.theme_color }}
         run: |
+          python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow
           python3 - << 'PYEOF'
           import os, re, base64, urllib.request, hashlib
           from pathlib import Path
