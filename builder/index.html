@@ -4,45 +4,69 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>מחולל APK דינמי</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f172a'/%3E%3Cpath d='M20 42l12-22 12 22H20z' fill='%2338bdf8'/%3E%3Ccircle cx='32' cy='35' r='4' fill='%230f172a'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f172a'/%3E%3Cpath d='M18 44l14-26 14 26H18z' fill='%2338bdf8'/%3E%3Ccircle cx='32' cy='36' r='4.5' fill='%230f172a'/%3E%3C/svg%3E">
   <style>
-    :root { --bg:#0b1120; --card:#111827; --border:#1f2937; --text:#f1f5f9; --muted:#94a3b8; --accent:#38bdf8; --accent-dark:#0284c7; --ok:#22c55e; --err:#ef4444; }
+    :root { --bg:#0b1120; --card:#111827; --border:#1f2937; --text:#f1f5f9; --muted:#94a3b8; --accent:#38bdf8; --accent-dark:#0284c7; --ok:#22c55e; --err:#ef4444; --warn:#f59e0b; }
     * { box-sizing:border-box; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-    body { margin:0; background:radial-gradient(circle at top, #172554 0%, var(--bg) 50%); color:var(--text); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px 16px; }
-    #app { width:100%; max-width:580px; }
-    .card { background:rgba(17,24,39,0.92); border:1px solid var(--border); border-radius:20px; padding:28px; box-shadow:0 20px 50px rgba(0,0,0,0.45); backdrop-filter:blur(10px); }
+    body { margin:0; background:radial-gradient(circle at top, #172554 0%, var(--bg) 55%); color:var(--text); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px 16px; }
+    #app { width:100%; max-width:620px; }
+    .card { background:rgba(17,24,39,0.94); border:1px solid var(--border); border-radius:20px; padding:28px; box-shadow:0 20px 50px rgba(0,0,0,0.45); backdrop-filter:blur(10px); }
     .head { display:flex; align-items:center; gap:14px; margin-bottom:20px; }
-    .head svg { width:44px; height:44px; flex-shrink:0; }
+    .head svg { width:46px; height:46px; flex-shrink:0; }
     h1 { margin:0; font-size:1.35rem; }
-    .sub { margin:4px 0 0; color:var(--muted); font-size:0.9rem; }
-    .field { margin-bottom:16px; }
-    label { display:block; font-size:0.88rem; color:#cbd5e1; margin-bottom:6px; font-weight:600; }
-    input[type="text"], input[type="url"], input[type="password"] { width:100%; background:#0f172a; border:1px solid #334155; color:var(--text); border-radius:12px; padding:11px 14px; font-size:0.95rem; outline:none; transition:border .2s; }
+    .sub { margin:4px 0 0; color:var(--muted); font-size:0.88rem; }
+    .field { margin-bottom:15px; }
+    label { display:block; font-size:0.86rem; color:#cbd5e1; margin-bottom:6px; font-weight:600; }
+    input[type="text"], input[type="url"], input[type="password"] { width:100%; background:#0f172a; border:1px solid #334155; color:var(--text); border-radius:12px; padding:10px 14px; font-size:0.94rem; outline:none; transition:border .2s; }
     input:focus { border-color:var(--accent); }
     .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .colors-grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; background:#0f172a; border:1px solid #1e293b; border-radius:12px; padding:12px; }
+    .color-item { display:flex; flex-direction:column; gap:6px; align-items:center; text-align:center; }
+    .color-item span { font-size:0.78rem; color:#cbd5e1; font-weight:600; }
+    .color-pick { width:100%; height:36px; border:1px solid #334155; border-radius:8px; background:none; padding:2px; cursor:pointer; }
+    .color-hex { font-size:0.75rem; color:var(--muted); font-family:monospace; direction:ltr; }
+    .presets { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+    .preset-btn { display:flex; align-items:center; gap:5px; background:#0f172a; border:1px solid #334155; color:#cbd5e1; border-radius:20px; padding:4px 10px; font-size:0.78rem; cursor:pointer; transition:border .2s; }
+    .preset-btn:hover { border-color:var(--accent); color:#fff; }
+    .preset-dot { width:10px; height:10px; border-radius:50%; display:inline-block; }
     .icon-drop { display:flex; align-items:center; gap:14px; background:#0f172a; border:1px dashed #334155; border-radius:12px; padding:12px; cursor:pointer; }
     .icon-drop:hover { border-color:var(--accent); }
-    .icon-prev { width:56px; height:56px; border-radius:14px; background:#1e293b; object-fit:cover; display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0; }
-    .toggles { display:flex; flex-direction:column; gap:10px; margin:18px 0; background:#0f172a; border:1px solid #1e293b; border-radius:12px; padding:14px; }
-    .tog { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:0.92rem; }
-    .tog input { width:20px; height:20px; accent-color:var(--accent); cursor:pointer; }
-    button.primary { width:100%; background:linear-gradient(135deg, var(--accent), var(--accent-dark)); color:#06283d; border:none; border-radius:12px; padding:14px; font-size:1rem; font-weight:700; cursor:pointer; transition:opacity .2s; }
-    button.primary:disabled { opacity:0.5; cursor:not-allowed; }
-    .status { margin-top:16px; padding:12px 14px; border-radius:12px; background:#0f172a; border:1px solid #334155; font-size:0.9rem; line-height:1.5; display:none; }
-    .status.ok { border-color:var(--ok); color:#bbf7d0; }
+    .icon-prev { width:56px; height:56px; border-radius:14px; background:#1e293b; display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0; font-size:1.5rem; }
+    .toggles { display:flex; flex-direction:column; gap:10px; margin:16px 0; background:#0f172a; border:1px solid #1e293b; border-radius:12px; padding:14px; }
+    .tog { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:0.9rem; cursor:pointer; }
+    .tog input { width:19px; height:19px; accent-color:var(--accent); cursor:pointer; }
+    button.primary { width:100%; background:linear-gradient(135deg, var(--accent), var(--accent-dark)); color:#06283d; border:none; border-radius:12px; padding:13px; font-size:1rem; font-weight:700; cursor:pointer; transition:opacity .2s; }
+    button.primary:disabled { opacity:0.55; cursor:not-allowed; }
+    .gh-box { margin-top:16px; padding-top:14px; border-top:1px solid var(--border); }
+    .hint { font-size:0.78rem; color:var(--muted); margin-top:3px; }
+    .status { margin-top:16px; padding:16px; border-radius:14px; background:#0f172a; border:1px solid #334155; font-size:0.9rem; line-height:1.55; display:none; }
+    .status.running { border-color:var(--warn); }
+    .status.ok { border-color:var(--ok); }
     .status.err { border-color:var(--err); color:#fecaca; }
-    .gh-box { margin-top:18px; padding-top:16px; border-top:1px solid var(--border); }
-    .hint { font-size:0.8rem; color:var(--muted); margin-top:4px; }
-    a.dl { display:inline-block; margin-top:8px; background:var(--ok); color:#052e16; font-weight:700; padding:8px 14px; border-radius:10px; text-decoration:none; }
-    @media (max-width:520px){ .row{ grid-template-columns:1fr; } }
+    .prog-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-weight:700; }
+    .prog-bar { width:100%; height:8px; background:#1e293b; border-radius:99px; overflow:hidden; margin:8px 0 10px; }
+    .prog-fill { height:100%; background:linear-gradient(90deg, var(--accent), #22c55e); width:8%; transition:width .4s ease; border-radius:99px; }
+    .step-txt { font-size:0.84rem; color:#cbd5e1; }
+    .dl-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; margin-top:12px; width:100%; background:linear-gradient(135deg, #22c55e, #16a34a); color:#052e16; font-weight:800; font-size:1rem; padding:12px 16px; border-radius:12px; text-decoration:none; }
+    .sub-links { display:flex; gap:14px; justify-content:center; margin-top:10px; font-size:0.82rem; }
+    .sub-links a { color:#38bdf8; text-decoration:none; }
+    @media (max-width:520px){ .row, .colors-grid{ grid-template-columns:1fr; } }
   </style>
 </head>
 <body>
   <div id="app"></div>
   <script>
-    const state = { iconDataUrl: null, iconBase64: null };
+    const state = { iconDataUrl: null, iconBase64: null, pollTimer: null, tickTimer: null, startTime: 0 };
     const savedRepo = localStorage.getItem("apk_gh_repo") || "";
     const savedToken = localStorage.getItem("apk_gh_token") || "";
+
+    const PRESETS = [
+      { name: "כחול לילה", primary: "#1e293b", dark: "#0f172a", accent: "#38bdf8" },
+      { name: "ירוק אמרלד", primary: "#065f46", dark: "#022c22", accent: "#34d399" },
+      { name: "בורדו יוקרתי", primary: "#7f1d1d", dark: "#450a0a", accent: "#fb7185" },
+      { name: "סגול עמוק", primary: "#4c1d95", dark: "#1e1b4b", accent: "#a78bfa" },
+      { name: "זהב כהה", primary: "#78350f", dark: "#1c1917", accent: "#fbbf24" }
+    ];
 
     document.getElementById("app").innerHTML = `
       <div class="card">
@@ -50,19 +74,13 @@
           <svg viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#0f172a"/><path d="M18 44l14-26 14 26H18z" fill="#38bdf8"/><circle cx="32" cy="36" r="4.5" fill="#0f172a"/></svg>
           <div>
             <h1>מחולל APK דינמי</h1>
-            <p class="sub">בניית אפליקציית אנדרואיד מכל קישור דרך GitHub Actions</p>
+            <p class="sub">בנייה, מעקב חי והורדת ה-APK ישירות מהממשק</p>
           </div>
         </div>
 
-        <div class="row">
-          <div class="field">
-            <label>שם האפליקציה</label>
-            <input id="appName" type="text" placeholder="לדוגמה: רדיו שידור חי">
-          </div>
-          <div class="field">
-            <label>צבע נושא (Hex)</label>
-            <input id="themeColor" type="text" value="#1e293b">
-          </div>
+        <div class="field">
+          <label>שם האפליקציה</label>
+          <input id="appName" type="text" placeholder="לדוגמה: רדיו שידור חי">
         </div>
 
         <div class="field">
@@ -71,12 +89,34 @@
         </div>
 
         <div class="field">
+          <label>בחירת צבעי האפליקציה</label>
+          <div class="colors-grid">
+            <div class="color-item">
+              <span>צבע ראשי</span>
+              <input id="themeColor" class="color-pick" type="color" value="#1e293b">
+              <div class="color-hex" id="themeHex">#1e293b</div>
+            </div>
+            <div class="color-item">
+              <span>סרגל עליון ותחתון</span>
+              <input id="darkColor" class="color-pick" type="color" value="#0f172a">
+              <div class="color-hex" id="darkHex">#0f172a</div>
+            </div>
+            <div class="color-item">
+              <span>צבע הדגשה</span>
+              <input id="accentColor" class="color-pick" type="color" value="#38bdf8">
+              <div class="color-hex" id="accentHex">#38bdf8</div>
+            </div>
+          </div>
+          <div class="presets" id="presets"></div>
+        </div>
+
+        <div class="field">
           <label>העלאת קובץ אייקון (PNG / JPG / WebP)</label>
           <label class="icon-drop" for="iconInput">
             <div class="icon-prev" id="iconPrev">📱</div>
             <div>
-              <div id="iconLabel" style="font-size:0.92rem;">לחץ לבחירת אייקון (יותאם אוטומטית ל-512x512)</div>
-              <div class="hint">אם לא תבחר קובץ, ייווצר אייקון ברירת מחדל</div>
+              <div id="iconLabel" style="font-size:0.9rem;">לחץ לבחירת אייקון (יותאם אוטומטית ל-512x512)</div>
+              <div class="hint">אם לא תבחר קובץ, ייווצר אייקון בצבעים שבחרת</div>
             </div>
           </label>
           <input id="iconInput" type="file" accept="image/*" style="display:none">
@@ -84,7 +124,7 @@
 
         <div class="toggles">
           <label class="tog"><span>התראות במכשיר (Push / Web Notifications)</span><input id="optNotif" type="checkbox" checked></label>
-          <label class="tog"><span>שמע ברקע + נגן בחלונית למעלה (כמו יוטיוב)</span><input id="optAudio" type="checkbox" checked></label>
+          <label class="tog"><span>שמע ברקע + נגן עליון עם פס זמן והרצה</span><input id="optAudio" type="checkbox" checked></label>
           <label class="tog"><span>כפתור לקיפול סרגל השליטה באפליקציה</span><input id="optCollapse" type="checkbox" checked></label>
           <label class="tog"><span>פתח את האתר כ-HTTP (במקום HTTPS)</span><input id="optForceHttp" type="checkbox"></label>
         </div>
@@ -93,25 +133,68 @@
           <div class="row">
             <div class="field">
               <label>מאגר GitHub (owner/repo)</label>
-              <input id="ghRepo" type="text" dir="ltr" placeholder="user/dynamic-apk-builder" value="${savedRepo}">
+              <input id="ghRepo" type="text" dir="ltr" placeholder="david03135/dynamic-apk-builder" value="${savedRepo}">
             </div>
             <div class="field">
-              <label>GitHub Token (עם הרשאת repo / workflow)</label>
+              <label>GitHub Token</label>
               <input id="ghToken" type="password" dir="ltr" placeholder="ghp_..." value="${savedToken}">
             </div>
           </div>
         </div>
 
-        <button class="primary" id="buildBtn">בנה וייצא קובץ APK</button>
+        <button class="primary" id="buildBtn">בנה והורד קובץ APK</button>
         <div class="status" id="statusBox"></div>
       </div>
     `;
+
+    // Wire color pickers & presets
+    const syncHex = (id, hexId) => {
+      const el = document.getElementById(id);
+      const hx = document.getElementById(hexId);
+      el.addEventListener("input", () => { hx.textContent = el.value; });
+    };
+    syncHex("themeColor", "themeHex");
+    syncHex("darkColor", "darkHex");
+    syncHex("accentColor", "accentHex");
+
+    const presetsEl = document.getElementById("presets");
+    PRESETS.forEach(p => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "preset-btn";
+      b.innerHTML = `<span class="preset-dot" style="background:${p.primary};border:2px solid ${p.accent}"></span>${p.name}`;
+      b.onclick = () => {
+        document.getElementById("themeColor").value = p.primary;
+        document.getElementById("themeHex").textContent = p.primary;
+        document.getElementById("darkColor").value = p.dark;
+        document.getElementById("darkHex").textContent = p.dark;
+        document.getElementById("accentColor").value = p.accent;
+        document.getElementById("accentHex").textContent = p.accent;
+      };
+      presetsEl.appendChild(b);
+    });
 
     const statusBox = document.getElementById("statusBox");
     function setStatus(html, cls = "") {
       statusBox.style.display = "block";
       statusBox.className = "status " + cls;
       statusBox.innerHTML = html;
+    }
+
+    function fmtTime(ms) {
+      const s = Math.max(0, Math.floor(ms / 1000));
+      const m = Math.floor(s / 60);
+      return String(m).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+    }
+
+    function fmtSize(bytes) {
+      if (!bytes) return "";
+      return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+    }
+
+    function stopTimers() {
+      if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
+      if (state.tickTimer) { clearInterval(state.tickTimer); state.tickTimer = null; }
     }
 
     document.getElementById("iconInput").addEventListener("change", (e) => {
@@ -136,28 +219,161 @@
       reader.readAsDataURL(file);
     });
 
+    async function ghFetch(url, token, opts = {}) {
+      const headers = Object.assign({
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json"
+      }, opts.headers || {});
+      return fetch(url, Object.assign({}, opts, { headers }));
+    }
+
     async function uploadIcon(repo, token) {
       if (!state.iconBase64) return;
       const path = "app_assets/icon.png";
-      let sha = undefined;
-      const check = await fetch(`https://api.github.com/repos/${repo}/contents/${path}`, {
-        headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" }
-      });
+      let sha;
+      const check = await ghFetch(`https://api.github.com/repos/${repo}/contents/${path}`, token);
       if (check.ok) { const j = await check.json(); sha = j.sha; }
       const body = { message: "Update dynamic app icon", content: state.iconBase64 };
       if (sha) body.sha = sha;
-      const res = await fetch(`https://api.github.com/repos/${repo}/contents/${path}`, {
+      const res = await ghFetch(`https://api.github.com/repos/${repo}/contents/${path}`, token, {
         method: "PUT",
-        headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body)
       });
       if (!res.ok) throw new Error("העלאת האייקון נכשלה (" + res.status + ")");
     }
 
+    async function findLatestApkAsset(repo, token, minTimeMs) {
+      const res = await ghFetch(`https://api.github.com/repos/${repo}/releases?per_page=10`, token);
+      if (!res.ok) return null;
+      const releases = await res.json();
+      for (const rel of releases) {
+        const created = new Date(rel.created_at).getTime();
+        if (created >= minTimeMs - 10000 && Array.isArray(rel.assets)) {
+          const apk = rel.assets.find(a => a.name && a.name.toLowerCase().endsWith(".apk"));
+          if (apk) return { release: rel, asset: apk };
+        }
+      }
+      return null;
+    }
+
+    function renderProgress(title, stepText, pct, runUrl) {
+      const elapsed = fmtTime(Date.now() - state.startTime);
+      setStatus(`
+        <div class="prog-head">
+          <span>${title}</span>
+          <span style="font-family:monospace;color:#38bdf8">${elapsed}</span>
+        </div>
+        <div class="prog-bar"><div class="prog-fill" style="width:${pct}%"></div></div>
+        <div class="step-txt">${stepText}</div>
+        ${runUrl ? `<div class="sub-links"><a href="${runUrl}" target="_blank">מעקב לוגים מלא ב-GitHub</a></div>` : ""}
+      `, "running");
+    }
+
+    function startPolling(repo, token, dispatchTimeMs, appName, btn) {
+      state.startTime = dispatchTimeMs;
+      let runId = null;
+      let runUrl = `https://github.com/${repo}/actions`;
+      let currentTitle = "מאתר את ריצת הבנייה…";
+      let currentStep = "ממתין שהשרת ב-GitHub יתחיל לקמפל";
+      let currentPct = 10;
+
+      renderProgress(currentTitle, currentStep, currentPct, runUrl);
+      state.tickTimer = setInterval(() => {
+        renderProgress(currentTitle, currentStep, currentPct, runUrl);
+      }, 1000);
+
+      state.pollTimer = setInterval(async () => {
+        try {
+          if (!runId) {
+            const runsRes = await ghFetch(`https://api.github.com/repos/${repo}/actions/workflows/build-apk.yml/runs?per_page=5`, token);
+            if (!runsRes.ok) return;
+            const data = await runsRes.json();
+            const found = (data.workflow_runs || []).find(r => new Date(r.created_at).getTime() >= dispatchTimeMs - 15000);
+            if (found) {
+              runId = found.id;
+              runUrl = found.html_url;
+              currentTitle = "מקמפל את האפליקציה…";
+              currentPct = 20;
+            }
+            return;
+          }
+
+          const runRes = await ghFetch(`https://api.github.com/repos/${repo}/actions/runs/${runId}`, token);
+          if (!runRes.ok) return;
+          const run = await runRes.json();
+          runUrl = run.html_url;
+
+          if (run.status === "queued") {
+            currentTitle = "ממתין בתור…";
+            currentStep = "הבנייה ממתינה להקצאת שרת פנוי ב-GitHub";
+            currentPct = 15;
+            return;
+          }
+
+          if (run.status === "in_progress") {
+            const jobsRes = await ghFetch(`https://api.github.com/repos/${repo}/actions/runs/${runId}/jobs`, token);
+            if (jobsRes.ok) {
+              const jobsData = await jobsRes.json();
+              const job = (jobsData.jobs || [])[0];
+              if (job && Array.isArray(job.steps) && job.steps.length) {
+                const doneCount = job.steps.filter(s => s.status === "completed").length;
+                const active = job.steps.find(s => s.status === "in_progress");
+                currentTitle = "מקמפל את ה-APK…";
+                currentStep = active ? `שלב נוכחי: ${active.name}` : "מעבד שלב הבנייה…";
+                currentPct = Math.min(92, Math.max(22, Math.round((doneCount / job.steps.length) * 90)));
+              }
+            }
+            return;
+          }
+
+          if (run.status === "completed") {
+            stopTimers();
+            btn.disabled = false;
+            if (run.conclusion === "success") {
+              const foundApk = await findLatestApkAsset(repo, token, dispatchTimeMs);
+              const elapsed = fmtTime(Date.now() - state.startTime);
+              if (foundApk) {
+                const a = foundApk.asset;
+                setStatus(`
+                  <div class="prog-head" style="color:#4ade80">
+                    <span>✓ הקובץ מוכן להורדה! (${appName})</span>
+                    <span style="font-family:monospace">${elapsed}</span>
+                  </div>
+                  <div class="step-txt">שם הקובץ: <strong dir="ltr">${a.name}</strong> &bull; גודל: <strong>${fmtSize(a.size)}</strong></div>
+                  <a class="dl-btn" href="${a.browser_download_url}" target="_blank" download>⬇ הורד קובץ APK למכשיר</a>
+                  <div class="sub-links">
+                    <a href="${foundApk.release.html_url}" target="_blank">עמוד ה-Release</a>
+                    <a href="${runUrl}" target="_blank">לוג הבנייה</a>
+                  </div>
+                `, "ok");
+              } else {
+                setStatus(`
+                  <div class="prog-head" style="color:#4ade80"><span>✓ הבנייה הסתיימה בהצלחה!</span></div>
+                  <div class="step-txt">לא אותר קובץ מצורף דרך ה-API (ייתכן שהוא עוד מתפרסם). לחץ למטה להורדה:</div>
+                  <a class="dl-btn" href="https://github.com/${repo}/releases" target="_blank">מעבר להורדה מ-Releases</a>
+                `, "ok");
+              }
+            } else {
+              setStatus(`
+                <div class="prog-head"><span>✕ הבנייה נכשלה (${run.conclusion})</span></div>
+                <div class="step-txt">פתח את הלוג כדי לראות איזה שלב נעצר.</div>
+                <div class="sub-links"><a href="${runUrl}" target="_blank">פתח לוג שגיאה ב-GitHub</a></div>
+              `, "err");
+            }
+          }
+        } catch (err) {
+          console.warn("Poll error:", err);
+        }
+      }, 4000);
+    }
+
     document.getElementById("buildBtn").addEventListener("click", async () => {
       const appName = document.getElementById("appName").value.trim();
       const appUrl = document.getElementById("appUrl").value.trim();
-      const themeColor = document.getElementById("themeColor").value.trim() || "#1e293b";
+      const themeColor = document.getElementById("themeColor").value;
+      const darkColor = document.getElementById("darkColor").value;
+      const accentColor = document.getElementById("accentColor").value;
       const repo = document.getElementById("ghRepo").value.trim();
       const token = document.getElementById("ghToken").value.trim();
 
@@ -166,6 +382,7 @@
         return;
       }
 
+      stopTimers();
       localStorage.setItem("apk_gh_repo", repo);
       localStorage.setItem("apk_gh_token", token);
 
@@ -173,21 +390,23 @@
       btn.disabled = true;
       try {
         if (state.iconBase64) {
-          setStatus("מעלה את קובץ האייקון למאגר...");
+          setStatus("מעלה את קובץ האייקון למאגר…", "running");
           await uploadIcon(repo, token);
         }
 
-        setStatus("מפעיל בנייה אוטומטית ב-GitHub Actions...");
+        const dispatchTimeMs = Date.now();
         const b64Url = "b64:" + btoa(unescape(encodeURIComponent(appUrl)));
-        const dispatch = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/build-apk.yml/dispatches`, {
+        const dispatch = await ghFetch(`https://api.github.com/repos/${repo}/actions/workflows/build-apk.yml/dispatches`, token, {
           method: "POST",
-          headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             ref: "main",
             inputs: {
               app_name: appName,
               app_url: b64Url,
               theme_color: themeColor,
+              dark_color: darkColor,
+              accent_color: accentColor,
               enable_notifications: String(document.getElementById("optNotif").checked),
               enable_audio: String(document.getElementById("optAudio").checked),
               enable_collapse_btn: String(document.getElementById("optCollapse").checked),
@@ -196,18 +415,13 @@
             }
           })
         });
-        if (!dispatch.ok) throw new Error("הפעלת ה-Workflow נכשלה (" + dispatch.status + "). ודא שהקובץ build-apk.yml נמצא ב-main.");
+        if (!dispatch.ok) throw new Error("הפעלת ה-Workflow נכשלה (" + dispatch.status + "). ודא שלטוקן יש הרשאת repo ו-workflow.");
 
-        setStatus(
-          `הבנייה הופעלה בהצלחה! לרוב לוקח כ-2–4 דקות.<br>` +
-          `<a class="dl" href="https://github.com/${repo}/releases" target="_blank">מעבר להורדת ה-APK מ-Releases</a>` +
-          ` &nbsp; <a href="https://github.com/${repo}/actions" target="_blank" style="color:#38bdf8;">מעקב לוגים</a>`,
-          "ok"
-        );
+        startPolling(repo, token, dispatchTimeMs, appName, btn);
       } catch (err) {
-        setStatus(err.message, "err");
-      } finally {
+        stopTimers();
         btn.disabled = false;
+        setStatus(err.message, "err");
       }
     });
   </script>

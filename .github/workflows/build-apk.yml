@@ -52,6 +52,16 @@ on:
         required: false
         default: '#1e293b'
         type: string
+      dark_color:
+        description: 'צבע כהה לבר עליון/תחתון (לדוגמה #0f172a)'
+        required: false
+        default: '#0f172a'
+        type: string
+      accent_color:
+        description: 'צבע הדגשה בהקס (לדוגמה #38bdf8)'
+        required: false
+        default: '#38bdf8'
+        type: string
 
 permissions:
   contents: write
@@ -89,6 +99,8 @@ jobs:
           ICON_PATH: ${{ inputs.icon_path }}
           ICON_URL: ${{ inputs.icon_url }}
           THEME_COLOR: ${{ inputs.theme_color }}
+          DARK_COLOR: ${{ inputs.dark_color }}
+          ACCENT_COLOR: ${{ inputs.accent_color }}
         run: |
           python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow
           python3 - << 'PYEOF'
@@ -117,9 +129,13 @@ jobs:
           if not re.match(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$", pkg):
               pkg = "com.dynamicweb.app" + hashlib.md5(app_url.encode()).hexdigest()[:6]
 
-          theme_color = os.environ["THEME_COLOR"].strip()
-          if not re.match(r"^#[0-9a-fA-F]{6}$", theme_color):
-              theme_color = "#1e293b"
+          def valid_hex(val, fallback):
+              val = (val or "").strip()
+              return val if re.match(r"^#[0-9a-fA-F]{6}$", val) else fallback
+
+          theme_color = valid_hex(os.environ.get("THEME_COLOR"), "#1e293b")
+          dark_color = valid_hex(os.environ.get("DARK_COLOR"), "#0f172a")
+          accent_color = valid_hex(os.environ.get("ACCENT_COLOR"), "#38bdf8")
 
           def escape_xml(s):
               return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;").replace("'", "\'")
@@ -137,8 +153,8 @@ jobs:
           colors_path.write_text(f'''<?xml version="1.0" encoding="utf-8"?>
           <resources>
               <color name="brand_primary">{theme_color}</color>
-              <color name="brand_dark">#0f172a</color>
-              <color name="brand_accent">#38bdf8</color>
+              <color name="brand_dark">{dark_color}</color>
+              <color name="brand_accent">{accent_color}</color>
               <color name="white">#ffffff</color>
           </resources>
           ''', encoding="utf-8")
