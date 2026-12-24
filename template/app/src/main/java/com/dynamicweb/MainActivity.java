@@ -21,6 +21,9 @@ import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.net.http.SslError;
+import android.webkit.SslErrorHandler;
+import android.webkit.WebResourceError;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -73,7 +76,7 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         AppNotificationHelper.createChannels(this);
 
-        homeUrl = new String(Base64.decode(BuildConfig.TARGET_URL_B64, Base64.DEFAULT), StandardCharsets.UTF_8);
+        homeUrl = new String(Base64.decode(BuildConfig.TARGET_URL_B64, Base64.DEFAULT), StandardCharsets.UTF_8).trim();
 
         FrameLayout root = new FrameLayout(this);
         root.setLayoutParams(new FrameLayout.LayoutParams(
@@ -194,9 +197,20 @@ public class MainActivity extends AppCompatActivity {
         settings.setDatabaseEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setAllowFileAccess(true);
-        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        settings.setAllowContentAccess(true);
+        settings.setJavaScriptCanOpenWindowsAutomatically(true);
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
+        settings.setSupportZoom(true);
+        settings.setBuiltInZoomControls(true);
+        settings.setDisplayZoomControls(false);
+        // Remove "; wv" marker so websites/CDNs do not block WebView or strip CSS
+        String ua = settings.getUserAgentString();
+        if (ua != null) {
+            settings.setUserAgentString(ua.replace("; wv", "").replace(" wv)", ")"));
+        }
 
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
@@ -223,6 +237,23 @@ public class MainActivity extends AppCompatActivity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 injectBridgeScript();
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                super.onReceivedError(view, request, error);
+                if (request != null && request.isForMainFrame()) {
+                    String desc = (error != null && error.getDescription() != null) ? error.getDescription().toString() : "שגיאת חיבור";
+                    String safeUrl = homeUrl.replace("'", "");
+                    String html = "<!DOCTYPE html><html lang='he' dir='rtl'><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
+                            + "<style>body{font-family:system-ui,sans-serif;background:#0f172a;color:#f1f5f9;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px;text-align:center;}"
+                            + ".box{background:#1e293b;border-radius:16px;padding:24px;max-width:340px;width:100%;}"
+                            + "h2{margin:0 0 8px;font-size:1.2rem;}p{color:#94a3b8;font-size:0.9rem;word-break:break-all;}"
+                            + "button{margin-top:14px;background:#38bdf8;color:#0f172a;border:none;border-radius:10px;padding:10px 22px;font-size:1rem;font-weight:700;cursor:pointer;}</style></head>"
+                            + "<body><div class='box'><h2>לא ניתן לטעון את האתר</h2><p>" + desc + "</p><p dir='ltr'>" + safeUrl + "</p>"
+                            + "<button onclick=\"location.href='" + safeUrl + "'\">נסה שוב</button></div></body></html>";
+                    view.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
+                }
             }
         });
 

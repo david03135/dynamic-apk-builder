@@ -27,6 +27,11 @@ on:
         required: false
         default: true
         type: boolean
+      force_http:
+        description: 'פתח את האתר כ-HTTP (במקום HTTPS)'
+        required: false
+        default: false
+        type: boolean
       enable_collapse_btn:
         description: 'כפתור לקיפול/פתיחת סרגל השליטה באפליקציה'
         required: false
@@ -80,6 +85,7 @@ jobs:
           ENABLE_NOTIF: ${{ inputs.enable_notifications }}
           ENABLE_AUDIO: ${{ inputs.enable_audio }}
           ENABLE_COLLAPSE: ${{ inputs.enable_collapse_btn }}
+          FORCE_HTTP: ${{ inputs.force_http }}
           ICON_PATH: ${{ inputs.icon_path }}
           ICON_URL: ${{ inputs.icon_url }}
           THEME_COLOR: ${{ inputs.theme_color }}
@@ -96,8 +102,11 @@ jobs:
           else:
               app_url = raw_url
 
+          force_http = os.environ.get("FORCE_HTTP", "false").lower() == "true"
           if not app_url.startswith(("http://", "https://")):
-              app_url = "https://" + app_url
+              app_url = ("http://" if force_http else "https://") + app_url
+          elif force_http and app_url.startswith("https://"):
+              app_url = "http://" + app_url[len("https://"):]
 
           pkg = os.environ["RAW_PACKAGE_ID"].strip()
           if not pkg:

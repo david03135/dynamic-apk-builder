@@ -86,6 +86,7 @@
           <label class="tog"><span>התראות במכשיר (Push / Web Notifications)</span><input id="optNotif" type="checkbox" checked></label>
           <label class="tog"><span>שמע ברקע + נגן בחלונית למעלה (כמו יוטיוב)</span><input id="optAudio" type="checkbox" checked></label>
           <label class="tog"><span>כפתור לקיפול סרגל השליטה באפליקציה</span><input id="optCollapse" type="checkbox" checked></label>
+          <label class="tog"><span>פתח את האתר כ-HTTP (במקום HTTPS)</span><input id="optForceHttp" type="checkbox"></label>
         </div>
 
         <div class="gh-box">
@@ -190,6 +191,7 @@
               enable_notifications: String(document.getElementById("optNotif").checked),
               enable_audio: String(document.getElementById("optAudio").checked),
               enable_collapse_btn: String(document.getElementById("optCollapse").checked),
+              force_http: String(document.getElementById("optForceHttp").checked),
               icon_path: "app_assets/icon.png"
             }
           })
